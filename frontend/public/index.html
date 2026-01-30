@@ -1,12 +1,256 @@
 <!DOCTYPE html>
-<html>
+<html lang="en" data-theme="light">
 <head>
-    <title>Connected Files Demo</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Voice-Activated Dashboard - Control your dashboard with natural language commands">
+    <title>Voice-Activated Dashboard</title>
     <link rel="stylesheet" href="../src/styles.css">
+    
+    <!-- Security headers hint for production -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://jsonplaceholder.typicode.com;">
 </head>
-<body>
-    <h1>Data from API</h1>
-    <div id="data-container"></div>
-    <script src="../src/app.js"></script>
+<body class="theme-light">
+    <!-- Header -->
+    <header class="app-header">
+        <div class="header-left">
+            <h1 class="app-title">Voice Dashboard</h1>
+            <span id="status-indicator" class="status-indicator">Ready</span>
+        </div>
+        <div class="header-right">
+            <button id="theme-toggle" class="icon-btn" aria-label="Toggle theme" title="Toggle theme">
+                <span class="theme-icon-light">☀️</span>
+                <span class="theme-icon-dark">🌙</span>
+            </button>
+            <button id="help-btn" class="icon-btn" aria-label="Help" title="Help (F1)" onclick="document.getElementById('help-modal').classList.add('visible')">?</button>
+        </div>
+    </header>
+
+    <!-- Voice Control Bar -->
+    <div class="voice-control-bar">
+        <button id="voice-btn" class="voice-btn" aria-label="Toggle voice recognition" aria-pressed="false">
+            <svg class="mic-icon" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/>
+                <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
+            </svg>
+            <span class="voice-btn-text">Click or Press Space</span>
+        </button>
+        <div id="transcript-display" class="transcript-display"></div>
+    </div>
+
+    <!-- Feedback Container -->
+    <div id="feedback-container" class="feedback-container"></div>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <nav class="sidebar-nav">
+                <a href="#dashboard" class="nav-item active">
+                    <span class="nav-icon">📊</span>
+                    <span class="nav-text">Dashboard</span>
+                </a>
+                <a href="#analytics" class="nav-item">
+                    <span class="nav-icon">📈</span>
+                    <span class="nav-text">Analytics</span>
+                </a>
+                <a href="#data" class="nav-item">
+                    <span class="nav-icon">📁</span>
+                    <span class="nav-text">Data</span>
+                </a>
+                <a href="#reports" class="nav-item">
+                    <span class="nav-icon">📋</span>
+                    <span class="nav-text">Reports</span>
+                </a>
+                <a href="#settings" class="nav-item">
+                    <span class="nav-icon">⚙️</span>
+                    <span class="nav-text">Settings</span>
+                </a>
+            </nav>
+            
+            <!-- Command History -->
+            <div class="sidebar-section">
+                <h4 class="sidebar-title">Recent Commands</h4>
+                <div id="command-history" class="command-history"></div>
+            </div>
+        </aside>
+
+        <!-- Dashboard Content -->
+        <div class="dashboard-content">
+            <!-- Widget Container -->
+            <div id="widget-container" class="widget-container">
+                <!-- Statistics Widget -->
+                <div class="widget widget-statistics" id="stats-widget">
+                    <div class="widget-header">
+                        <h3>Overview Statistics</h3>
+                    </div>
+                    <div class="widget-content">
+                        <div class="stat-grid">
+                            <div class="stat-item">
+                                <span class="stat-value" id="stat-total">0</span>
+                                <span class="stat-label">Total Items</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-value" id="stat-completed">0</span>
+                                <span class="stat-label">Completed</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-value" id="stat-pending">0</span>
+                                <span class="stat-label">Pending</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chart Widget -->
+                <div class="widget widget-chart" id="chart-widget">
+                    <div class="widget-header">
+                        <h3>Data Visualization</h3>
+                        <select id="chart-type-select" class="chart-type-select">
+                            <option value="bar">Bar Chart</option>
+                            <option value="line">Line Chart</option>
+                            <option value="pie">Pie Chart</option>
+                        </select>
+                    </div>
+                    <div class="widget-content">
+                        <div id="chart-container" class="chart-container"></div>
+                    </div>
+                </div>
+
+                <!-- Data Widget -->
+                <div class="widget widget-data" id="data-widget">
+                    <div class="widget-header">
+                        <h3>Data View</h3>
+                        <div class="widget-actions">
+                            <input type="text" id="search-input" class="search-input" placeholder="Search...">
+                            <button id="refresh-btn" class="action-btn" title="Refresh data">↻</button>
+                            <button id="export-btn" class="action-btn" title="Export data">⬇</button>
+                        </div>
+                    </div>
+                    <div class="widget-content">
+                        <div id="data-container" class="data-container">
+                            <p class="loading">Loading data...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Actions Widget -->
+                <div class="widget widget-actions" id="actions-widget">
+                    <div class="widget-header">
+                        <h3>Quick Actions</h3>
+                    </div>
+                    <div class="widget-content">
+                        <div class="quick-actions">
+                            <button class="quick-action-btn" data-command="show today's data">Today's Data</button>
+                            <button class="quick-action-btn" data-command="show last 7 days">Last 7 Days</button>
+                            <button class="quick-action-btn" data-command="filter by important">Important</button>
+                            <button class="quick-action-btn" data-command="sort by date descending">Sort by Date</button>
+                            <button class="quick-action-btn" data-command="export as csv">Export CSV</button>
+                            <button class="quick-action-btn" data-command="zoom in">Zoom In</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Status Bar -->
+    <footer id="status-bar" class="status-bar">
+        <span class="status-item">View: Dashboard</span>
+        <span class="status-item">Items: 0</span>
+        <span class="status-item">Zoom: 100%</span>
+        <span class="status-item">Theme: Light</span>
+    </footer>
+
+    <!-- Help Modal -->
+    <div id="help-modal" class="modal">
+        <div class="modal-content">
+            <h2>Voice Commands</h2>
+            <button class="modal-close" onclick="this.closest('.modal').classList.remove('visible')">&times;</button>
+            
+            <div class="help-category">
+                <h3>Navigation</h3>
+                <ul>
+                    <li><code>go to [page]</code> - Navigate to a page</li>
+                    <li><code>show [section]</code> - Display a section</li>
+                </ul>
+            </div>
+            
+            <div class="help-category">
+                <h3>Data</h3>
+                <ul>
+                    <li><code>show data</code> - Display all data</li>
+                    <li><code>refresh</code> - Reload data</li>
+                    <li><code>search for [term]</code> - Search data</li>
+                </ul>
+            </div>
+            
+            <div class="help-category">
+                <h3>Filtering & Sorting</h3>
+                <ul>
+                    <li><code>filter by [value]</code> - Filter data</li>
+                    <li><code>sort by [field] ascending/descending</code> - Sort data</li>
+                </ul>
+            </div>
+            
+            <div class="help-category">
+                <h3>Appearance</h3>
+                <ul>
+                    <li><code>switch to dark mode</code> - Enable dark theme</li>
+                    <li><code>zoom in/out</code> - Adjust zoom level</li>
+                </ul>
+            </div>
+            
+            <div class="help-category">
+                <h3>Charts</h3>
+                <ul>
+                    <li><code>change to bar/line/pie chart</code> - Change chart type</li>
+                </ul>
+            </div>
+            
+            <div class="help-category">
+                <h3>Export</h3>
+                <ul>
+                    <li><code>export as PDF/CSV</code> - Export data</li>
+                </ul>
+            </div>
+            
+            <p class="help-tip">Press <kbd>Space</kbd> to start voice recognition, <kbd>Esc</kbd> to cancel, <kbd>F1</kbd> for help</p>
+        </div>
+    </div>
+
+    <!-- Setup Modal (First-time setup) -->
+    <div id="setup-modal" class="modal">
+        <div class="modal-content setup-content">
+            <h2>Secure Setup</h2>
+            <p>Create a master password to protect your sensitive data. This password encrypts your API keys and credentials.</p>
+            
+            <form id="setup-form">
+                <div class="form-group">
+                    <label for="master-password">Master Password</label>
+                    <input type="password" id="master-password" required minlength="8" 
+                           placeholder="At least 8 characters">
+                </div>
+                <div class="form-group">
+                    <label for="confirm-password">Confirm Password</label>
+                    <input type="password" id="confirm-password" required minlength="8"
+                           placeholder="Confirm your password">
+                </div>
+                <div class="security-tips">
+                    <h4>Security Tips:</h4>
+                    <ul>
+                        <li>Use a unique password not used elsewhere</li>
+                        <li>Include uppercase, lowercase, numbers, and symbols</li>
+                        <li>Consider using a password manager</li>
+                        <li>This password is never stored - only used for encryption</li>
+                    </ul>
+                </div>
+                <button type="submit" class="btn-primary">Complete Setup</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script type="module" src="../src/app.js"></script>
 </body>
 </html>
